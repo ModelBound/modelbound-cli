@@ -1,7 +1,13 @@
 import { Command } from "commander";
 import { promises as fs } from "node:fs";
 import * as path from "node:path";
+import { staticScan } from "../lib/flightCheck.js";
+import { renderScan } from "./check.js";
 import { registerRepoLocal } from "./repoLocal.js";
+
+async function readSkill(filePath: string): Promise<string> {
+  try { return await fs.readFile(filePath, "utf8"); } catch { throw new Error(`Can't read ${filePath}`); }
+}
 
 export function registerRepo(p: Command) {
   p.command("detect").description("Detect IDE layouts in the current repo").action(async () => {
@@ -30,21 +36,20 @@ export function registerRepo(p: Command) {
       } catch { process.stdout.write(`(no ${root}/ found)\n`); }
     });
 
-  p.command("lint <path>").description("Lint a skill/rule file").action(async (filePath: string) => {
-    const content = await fs.readFile(filePath, "utf8");
-    const issues: string[] = [];
-    if (!content.startsWith("---")) issues.push("missing frontmatter");
-    if (content.length > 64_000) issues.push("file > 64KB — consider splitting");
-    if (!issues.length) process.stdout.write("✓ ok\n"); else issues.forEach((i) => process.stdout.write(`• ${i}\n`));
+  p.command("lint <path>").description("Check one skill or rule file: format, size and safety").action(async (filePath: string) => {
+    const content = await readSkill(filePath);
+    if (!/^\uFEFF?---\r?\n/.test(content)) process.stdout.write("• missing frontmatter\n");
+    if (content.length > 64_000) process.stdout.write("• over 64 KB, consider splitting it\n");
+    const result = staticScan(content);
+    renderScan(filePath, result);
+    if (result.blocking) process.exitCode = 1;
   });
 
   p.command("validate <path>").description("Validate a skill against the SKILL.md spec").action(async (filePath: string) => {
-    const content = await fs.readFile(filePath, "utf8");
-    const m = content.match(/^---\n([\s\S]*?)\n---/);
-    if (!m) { process.stdout.write("✖ no frontmatter\n"); process.exit(1); }
-    if (!/name\s*:/.test(m![1])) { process.stdout.write("✖ frontmatter missing name\n"); process.exit(1); }
-    if (!/description\s*:/.test(m![1])) { process.stdout.write("✖ frontmatter missing description\n"); process.exit(1); }
-    process.stdout.write("✓ valid\n");
+    const front = (await readSkill(filePath)).match(/^\uFEFF?---\r?\n([\s\S]*?)\r?\n---/)?.[1];
+    const problem = front === undefined ? "no frontmatter" : !/^name\s*:\s*\S/m.test(front) ? "frontmatter missing name" : !/^description\s*:\s*\S/m.test(front) ? "frontmatter missing description" : null;
+    process.stdout.write(problem ? `✖ ${problem}\n` : "✓ valid\n");
+    if (problem) process.exitCode = 1;
   });
 
   registerRepoLocal(p);

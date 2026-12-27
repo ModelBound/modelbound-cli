@@ -1,20 +1,27 @@
 name: CI
 on:
-  push:
-    branches: [main]
   pull_request:
+  workflow_call:
 permissions:
   contents: read
 jobs:
-  build:
-    runs-on: ubuntu-latest
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        node: ["20", "22"]
+        # One Mac is enough: they queue for a long time.
+        exclude:
+          - { os: macos-latest, node: "20" }
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: "20"
-          cache: "npm"
-      - run: npm install --no-audit --no-fund
+          node-version: ${{ matrix.node }}
+      - run: npm ci --no-audit --no-fund
       - run: npm run typecheck
-      - run: npm run build
-      - run: npm test --if-present
+      - run: npm test
+      - run: npm run test:e2e
+      - run: npm run test:install

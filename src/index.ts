@@ -23,13 +23,14 @@ import { registerOutcome } from "./commands/outcome.js";
 import { registerHarness } from "./commands/harness.js";
 import { registerTrace } from "./commands/trace.js";
 import { registerCheck, registerScan } from "./commands/check.js";
+import { VERSION } from "./lib/version.js";
 
 const program = new Command();
 
 program
   .name("modelbound")
-  .description("ModelBound CLI — Flight Check for AI agents.\n\nStart here:\n  mb check [paths]   offline safety scan (no account needed)\n  mb auth login      connect to ModelBound for sync, pipeline and live runs")
-  .version("0.5.0")
+  .description("Checks for agent skills and rules.\n\nNo account needed:\n  modelbound check [paths]    find unsafe instructions\n  modelbound scan [folder]    see how large each skill is\n  modelbound harness <file>   is a skill ready to run unattended?\n  modelbound lint <file>      check one file\n  modelbound new <name>       start a skill\n\nSync, tests and live runs use the paid platform: modelbound login")
+  .version(VERSION)
   .option("--json", "machine-readable output (NDJSON for streams)")
   .option("--quiet", "suppress progress output")
   .option("--no-color", "disable ANSI color")

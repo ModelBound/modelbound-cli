@@ -110,7 +110,7 @@ export function staticScan(content: string): ScanResult {
   }
 
   const tokens = tokenEstimate(content);
-  const hasFrontmatter = /^---\n[\s\S]*?\n---/.test(content);
+  const hasFrontmatter = /^---\r?\n[\s\S]*?\r?\n---/.test(content);
   const hasDescription = /^description\s*:/m.test(content);
   if (content.trim().length < 80) {
     findings.push({ id: "HYG001", category: "hygiene", severity: "warning", title: "Too short to guide an agent",
