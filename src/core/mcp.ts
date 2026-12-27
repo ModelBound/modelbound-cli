@@ -1,5 +1,6 @@
 import { loadProfile } from "./config.js";
 import { loadConfig } from "../lib/config.js";
+import { NEEDS_ACCOUNT } from "../lib/api.js";
 
 const DEFAULT_MCP_URL = "https://mcp.modelbound.co/mcp?source=cli";
 
@@ -22,7 +23,7 @@ export function resolveApiKey(profile = "default"): string {
   const prof = loadProfile(profile);
   const key = prof.apiKey ?? process.env.MODELBOUND_API_KEY ?? loadConfig().token;
   if (!key) {
-    throw new McpError("No API key. Set MODELBOUND_API_KEY or run `modelbound auth login`.");
+    throw new McpError(NEEDS_ACCOUNT);
   }
   if (!key.startsWith("mb_live_")) {
     throw new McpError("API key must start with mb_live_. Run `modelbound auth login`.");
@@ -42,6 +43,9 @@ export function resolveMcpUrl(override?: string): string {
 
 /** Surface hosted MCP errors that arrive without HTTP failure. */
 export function extractMcpError(text: string, structured?: unknown): string | undefined {
+  // The platform's own sentence, without the envelope around it.
+  const { error, message } = (structured ?? {}) as { error?: unknown; message?: unknown };
+  if (typeof error === "string" && typeof message === "string" && message) return message;
   const parts: string[] = [];
   if (typeof text === "string") {
     if (text.includes("[MCP_ERROR]")) parts.push(text.replace(/^\[MCP_ERROR\]\s*/, ""));
@@ -88,15 +92,20 @@ export function createMcpClient(opts: McpClientOpts = {}) {
   const mcpUrl = resolveMcpUrl(opts.mcpUrl);
 
   async function call(method: string, params: unknown): Promise<unknown> {
-    const res = await fetch(mcpUrl, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "application/json, text/event-stream",
-        Authorization: `Bearer ${apiKey}`,
-      },
-      body: JSON.stringify({ jsonrpc: "2.0", id: nextId++, method, params }),
-    });
+    let res: Response;
+    try {
+      res = await fetch(mcpUrl, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json, text/event-stream",
+          Authorization: `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify({ jsonrpc: "2.0", id: nextId++, method, params }),
+      });
+    } catch {
+      throw new McpError(`Couldn't reach ${new URL(mcpUrl).host}. Local checks still work: npx modelbound check`);
+    }
     const contentType = res.headers.get("content-type") ?? "";
     let raw = await res.text();
     if (contentType.includes("text/event-stream")) {
@@ -116,8 +125,10 @@ export function createMcpClient(opts: McpClientOpts = {}) {
         throw new McpError(raw);
       }
     }
+    if (res.status === 401) throw new McpError("ModelBound didn't accept your sign-in. Run `modelbound login` and try again.");
     if (!res.ok) {
-      throw new McpError(body.error?.message ?? `MCP HTTP ${res.status}`, body.error?.data ?? raw);
+      const reason = (body as { error_description?: string }).error_description;
+      throw new McpError(body.error?.message ?? reason ?? `ModelBound returned HTTP ${res.status}. Try again in a moment.`, body.error?.data ?? raw);
     }
     if (body.error) {
       throw new McpError(body.error.message ?? "MCP error", body.error.data);

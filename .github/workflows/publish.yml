@@ -2,9 +2,15 @@ name: publish
 on:
   workflow_dispatch:
   push:
-    tags: ['v*']
+    tags: ["v*"]
+permissions:
+  contents: read
 jobs:
+  # Nothing is released unless every test passes on every system.
+  test:
+    uses: ./.github/workflows/ci.yml
   publish:
+    needs: test
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -13,10 +19,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           registry-url: https://registry.npmjs.org
-      - run: npm install
-      - run: npm run build
+      - run: npm ci --no-audit --no-fund
       - run: npm publish --access public --provenance
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

@@ -1,7 +1,7 @@
 {
   "name": "modelbound",
-  "version": "0.6.0",
-  "description": "ModelBound CLI \u2014 Flight Check for AI agents: offline safety scan, skill pipeline, sync and live runs.",
+  "version": "0.7.0",
+  "description": "Check agent skills and rules for unsafe commands, leaked keys and endless retries. Free, offline and open source.",
   "license": "MIT",
   "type": "module",
   "bin": {
@@ -18,29 +18,28 @@
     "node": ">=20"
   },
   "scripts": {
-    "build": "rm -rf dist && tsc -p tsconfig.json && chmod +x dist/index.js",
+    "build": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.json",
     "dev": "tsx src/index.ts",
     "lint": "eslint src --ext .ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "find src -name '*.test.ts' -print0 | xargs -0 -r node --test --import tsx",
+    "test": "node scripts/test.mjs",
     "test:integration": "node scripts/integration/run-all.mjs",
     "test:integration:sync": "node scripts/integration/run-skill-sync-tests.mjs",
     "test:integration:matrix": "node scripts/integration/run-cli-matrix.mjs",
     "test:e2e": "npm run build && node scripts/integration/run-repo-local-e2e.mjs",
     "test:e2e:full": "npm run build && node scripts/integration/run-cli-e2e.mjs",
-    "prepublishOnly": "npm run build"
+    "prepublishOnly": "npm run build",
+    "test:install": "npm run build && node scripts/install-check.mjs"
   },
   "dependencies": {
     "commander": "^15.0.0",
     "conf": "^15.1.0",
     "gray-matter": "^4.0.3",
     "chalk": "^5.3.0",
-    "ink": "^5.0.1",
     "open": "^11.0.0",
-    "ora": "^9.4.0",
     "picocolors": "^1.1.1",
-    "react": "^18.3.1",
-    "zod": "^4.4.3"
+    "zod": "^4.4.3",
+    "ora": "^9.4.0"
   },
   "devDependencies": {
     "@types/node": "^26.0.0",
@@ -54,7 +53,7 @@
     "type": "git",
     "url": "git+https://github.com/ModelBound/modelbound-cli.git"
   },
-  "homepage": "https://modelbound.co",
+  "homepage": "https://modelbound.co/open-source",
   "keywords": [
     "modelbound",
     "cli",

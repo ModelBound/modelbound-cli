@@ -3,6 +3,7 @@
 // session token). Errors are normalized into a single ApiError class so
 // command handlers can render them consistently.
 import { resolveApiUrl, resolveToken } from "./config.js";
+import { VERSION } from "./version.js";
 
 export class ApiError extends Error {
   constructor(public status: number, message: string, public body?: unknown) {
@@ -10,6 +11,9 @@ export class ApiError extends Error {
     this.name = "ApiError";
   }
 }
+
+export const NEEDS_ACCOUNT =
+  "This command uses the ModelBound platform, which needs an account and a plan. Run `modelbound login`, or see https://modelbound.co/platform\n  These work without an account: check, scan, harness <file>, lint, validate, new";
 
 interface CallOptions {
   method?: "GET" | "POST" | "PATCH" | "DELETE";
@@ -29,16 +33,23 @@ export async function api<T = unknown>(
   const token = opts.anonymous ? undefined : opts.token ?? resolveToken();
   const headers: Record<string, string> = {
     "Accept": "application/json",
-    "User-Agent": "modelbound-cli/0.1.0",
+    "User-Agent": `modelbound-cli/${VERSION}`,
   };
   if (token) headers["Authorization"] = `Bearer ${token}`;
   if (opts.body !== undefined) headers["Content-Type"] = "application/json";
 
-  const resp = await fetch(`${base}${path}`, {
-    method: opts.method ?? "GET",
-    headers,
-    body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
-  });
+  if (!token && !opts.anonymous) throw new ApiError(401, NEEDS_ACCOUNT);
+
+  let resp: Response;
+  try {
+    resp = await fetch(`${base}${path}`, {
+      method: opts.method ?? "GET",
+      headers,
+      body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+    });
+  } catch {
+    throw new ApiError(0, `Couldn't reach ${base}. Local checks still work: npx modelbound check`);
+  }
 
   const text = await resp.text();
   let body: unknown = null;
@@ -54,7 +65,8 @@ export async function api<T = unknown>(
       (body && typeof body === "object" && "message" in body && typeof (body as any).message === "string"
         ? (body as any).message
         : null) ||
-      `HTTP ${resp.status}`;
+      `ModelBound returned HTTP ${resp.status}. Try again in a moment.`;
+    if (resp.status === 401) throw new ApiError(401, "ModelBound didn't accept your sign-in. Run `modelbound login` and try again.", body);
     throw new ApiError(resp.status, msg, body);
   }
 

@@ -7,7 +7,7 @@ import { staticScan, CATEGORY_LABELS, type ScanResult } from "../lib/flightCheck
 const SKILL_FILES = /(SKILL\.md|CLAUDE\.md|AGENTS\.md|\.cursorrules|\.mdc|\.md)$/i;
 
 async function collect(target: string): Promise<string[]> {
-  const s = await stat(target);
+  const s = await stat(target).catch(() => { throw new Error(`Nothing found at ${path.relative(process.cwd(), target) || target}`); });
   if (s.isFile()) return [target];
   const out: string[] = [];
   for (const e of await readdir(target, { withFileTypes: true })) {
@@ -58,7 +58,7 @@ export function registerCheck(program: Command): void {
       } else {
         for (const r of results) renderScan(r.file, r);
         process.stdout.write(`\n${files.length} file${files.length > 1 ? "s" : ""} · ${blocking} blocking · ${warnings} warnings\n`);
-        process.stdout.write(pc.dim("Measure how much a skill helps (Skill Lift): https://modelbound.co/flight-check\n"));
+        process.stdout.write(pc.dim("Is a skill ready to run unattended?  npx modelbound harness <file>\n"));
       }
       if (blocking > 0 || (opts.strict && warnings > 0)) process.exitCode = 1;
     });
@@ -107,7 +107,7 @@ export function registerScan(program: Command): void {
       }
       process.stdout.write(`\n${blocking} blocking · ${warnings} warnings\n`);
       process.stdout.write(pc.dim("Details per file:     npx modelbound check <file>\n"));
-      process.stdout.write(pc.dim("Profile real runs:    install the Claude Code or Cursor plugin → https://modelbound.co/connect\n"));
+      process.stdout.write(pc.dim("Check in your editor:  https://modelbound.co/open-source\n"));
       if (blocking > 0) process.exitCode = 1;
     });
 }

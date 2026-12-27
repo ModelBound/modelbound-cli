@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.7.0
+
+### Added
+- `harness <file>` works offline on a local skill, with no account.
+- Tests of the platform commands with a plan, without one, with a rejected key, and with no connection.
+- The same sample files are tested in every ModelBound tool, on macOS, Windows and Linux.
+
+### Changed
+- `lint` includes the safety checks, so it can no longer pass a file that `check` blocks.
+- Commands that need the platform say so, and list the ones that don't.
+- Help starts with the commands that need no account.
+
+### Fixed
+- `check` and `validate` read files with Windows line endings correctly.
+- A missing file is reported by name.
+- `harness <skill>` works for skills in your platform library. It called an address that no longer exists.
+- `push` works again. It called an address that no longer exists, and now does the same as `sync`.
+- A refused or failed platform command says why in one sentence.
+- `--version` always matches the release.
+
 ## 0.5.0 — 2026-10-13
 
 ### Added

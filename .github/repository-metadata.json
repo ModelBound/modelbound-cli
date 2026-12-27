@@ -1,5 +1,5 @@
 {
-  "description": "ModelBound CLI — token optimization, skill pipeline, version management, and cloud sync from your terminal or CI.",
+  "description": "Check agent skills and rules for unsafe commands, leaked keys and endless retries. Free, offline and open source.",
   "homepage": "https://www.npmjs.com/package/modelbound",
   "topics": [
     "ai",

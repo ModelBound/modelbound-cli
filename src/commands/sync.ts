@@ -1,8 +1,6 @@
 import { Command } from "commander";
 import { promises as fs } from "node:fs";
 import * as path from "node:path";
-import { z } from "zod";
-import { createClient } from "../core/client.js";
 import { backupFile } from "../core/backup.js";
 import {
   ensureSkillSynced,
@@ -13,14 +11,13 @@ import {
 import { printSummary } from "../ui/summary.js";
 import { globalOpts, printJson, printSuccess } from "../lib/render.js";
 
-const PushResp = z.object({ skill_id: z.string().optional(), version_id: z.string().optional() });
-
 export function registerSync(p: Command) {
-  p.command("push <path>").description("Push a local skill file to ModelBound (legacy edge sync)").action(async (filePath: string) => {
-    const client = createClient({ profile: p.opts().profile ?? "default" });
-    const content = await fs.readFile(path.resolve(filePath), "utf8");
-    const r = await client.call("sync-cloud-push", { path: filePath, content }, PushResp);
-    printSummary({ ok: true, title: `Pushed ${filePath}`, meta: `cloud version ${r.version_id ?? "—"}` }, !!p.opts().json);
+  p.command("push <path>").description("Same as sync: save a local skill file to your library").action(async (filePath: string, _opts, cmd) => {
+    const g = globalOpts(cmd);
+    const profile = p.opts().profile ?? "default";
+    const skillId = await ensureSkillSynced(process.cwd(), filePath, { profile, mcpUrl: g.mcpUrl });
+    if (g.json) return printJson({ skill_id: skillId, path: filePath });
+    printSuccess(`Synced ${filePath} → ${skillId}`);
   });
 
   p.command("pull <skillId>")
